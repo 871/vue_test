@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>よろしく!数独!</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 20px;
+}
+
+h1 {
+    margin-bottom: 20px;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(9, 48px);
+    grid-template-rows: repeat(9, 48px);
+}
+
+.cell {
+    position: relative;
+    border: 1px solid #999;
+    background: white;
+    cursor: pointer;
+}
+
+.cell.selected {
+    background: #dbeafe;
+}
+
+.cell:nth-child(3n) {
+    border-right: 3px solid #000;
+}
+
+.cell:nth-child(-n+9) {
+    border-top: 3px solid #000;
+}
+
+.cell.left-border {
+    border-left: 3px solid #000;
+}
+
+.cell.bottom-border {
+    border-bottom: 3px solid #000;
+}
+
+.value {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.memo {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    font-size: 10px;
+    text-align: center;
+    align-items: center;
+}
+
+.controls {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.controls button {
+    width: 100px;
+    height: 48px;
+    font-size: 15px;
+}
+
+.controls button.active {
+    background: #2563eb;
+    color: white;
+}
+
+.number-pad {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
+    margin-top: 16px;
+    width: 450px;
+}
+
+.number-pad button {
+    height: 50px;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+@media (max-width: 600px) {
+
+    .board {
+        grid-template-columns: repeat(9, 38px);
+        grid-template-rows: repeat(9, 38px);
+    }
+
+    .number-pad {
+        width: 100%;
+    }
+
+    .controls button {
+        width: 90px;
+    }
+}
+</style>
+</head>
+<body>
+
+<h1>よろしく!数独!</h1>
+
+<div id="board" class="board"></div>
+
+<div class="controls">
+    <button id="undoBtn">↩ 元に戻す</button>
+    <button id="eraseBtn">⌫ 消す</button>
+    <button id="memoBtn">✎ メモ OFF</button>
+</div>
+
+<div class="number-pad" id="numberPad"></div>
+
+<script>
+
+const board = document.getElementById('board');
+const numberPad = document.getElementById('numberPad');
+
+let selectedCell = null;
+let memoMode = false;
+
+const history = [];
+
+const cells = [];
+
+function saveHistory() {
+    history.push(
+        JSON.stringify(
+            cells.map(c => ({
+                value: c.value,
+                memos: [...c.memos]
+            }))
+        )
+    );
+}
+
+function restoreHistory() {
+
+    if (!history.length) {
+        return;
+    }
+
+    const state = JSON.parse(history.pop());
+
+    state.forEach((item, index) => {
+        cells[index].value = item.value;
+        cells[index].memos = new Set(item.memos);
+        renderCell(index);
+    });
+}
+
+function renderCell(index) {
+
+    const cell = cells[index];
+
+    const el = cell.element;
+
+    el.innerHTML = '';
+
+    if (cell.value) {
+
+        const value = document.createElement('div');
+        value.className = 'value';
+        value.textContent = cell.value;
+
+        el.appendChild(value);
+
+    } else {
+
+        const memo = document.createElement('div');
+        memo.className = 'memo';
+
+        for (let i = 1; i <= 9; i++) {
+            const d = document.createElement('div');
+            d.textContent = cell.memos.has(i) ? i : '';
+            memo.appendChild(d);
+        }
+
+        el.appendChild(memo);
+    }
+}
+
+for (let row = 0; row < 9; row++) {
+
+    for (let col = 0; col < 9; col++) {
+
+        const cellEl = document.createElement('div');
+
+        cellEl.classList.add('cell');
+
+        if (col % 3 === 0) {
+            cellEl.classList.add('left-border');
+        }
+
+        if (row % 3 === 2) {
+            cellEl.classList.add('bottom-border');
+        }
+
+        const index = row * 9 + col;
+
+        const cellData = {
+            value: null,
+            memos: new Set(),
+            element: cellEl
+        };
+
+        cells.push(cellData);
+
+        cellEl.addEventListener('click', () => {
+
+            document
+                .querySelectorAll('.cell.selected')
+                .forEach(el => el.classList.remove('selected'));
+
+            cellEl.classList.add('selected');
+
+            selectedCell = index;
+        });
+
+        board.appendChild(cellEl);
+
+        renderCell(index);
+    }
+}
+
+for (let i = 1; i <= 9; i++) {
+
+    const btn = document.createElement('button');
+
+    btn.textContent = i;
+
+    btn.addEventListener('click', () => {
+
+        if (selectedCell === null) {
+            return;
+        }
+
+        saveHistory();
+
+        const cell = cells[selectedCell];
+
+        if (memoMode) {
+
+            if (cell.value) {
+                return;
+            }
+
+            if (cell.memos.has(i)) {
+                cell.memos.delete(i);
+            } else {
+                cell.memos.add(i);
+            }
+
+        } else {
+
+            cell.value = i;
+            cell.memos.clear();
+        }
+
+        renderCell(selectedCell);
+    });
+
+    numberPad.appendChild(btn);
+}
+
+document
+    .getElementById('eraseBtn')
+    .addEventListener('click', () => {
+
+        if (selectedCell === null) {
+            return;
+        }
+
+        saveHistory();
+
+        cells[selectedCell].value = null;
+        cells[selectedCell].memos.clear();
+
+        renderCell(selectedCell);
+    });
+
+document
+    .getElementById('undoBtn')
+    .addEventListener('click', restoreHistory);
+
+document
+    .getElementById('memoBtn')
+    .addEventListener('click', function() {
+
+        memoMode = !memoMode;
+
+        this.classList.toggle('active');
+
+        this.textContent =
+            memoMode
+                ? '✎ メモ ON'
+                : '✎ メモ OFF';
+    });
+
+</script>
+
+</body>
+</html>
