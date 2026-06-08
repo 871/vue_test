@@ -36,14 +36,16 @@ function selectCell(index) {
   selectedCell.value = index
 }
 
-function inputNumber(num) {
+function inputNumber(num, memoOverride) {
   if (selectedCell.value === null) return
 
   const cell = board.value[selectedCell.value]
 
   if (cell.given) return // 与えられた数字は編集不可
 
-  if (memoMode.value) {
+  const effectiveMemo = typeof memoOverride === 'boolean' ? memoOverride : memoMode.value
+
+  if (effectiveMemo) {
     if (cell.value) return
 
     const idx = cell.memos.indexOf(num)
@@ -157,6 +159,9 @@ function handleKeydown(e) {
 
   const k = e.key
 
+  // 無効な修飾キーが押されている場合は無視（Ctrl/Cmd/Alt を優先して扱わない）
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+
   // 矢印キーでセル移動
   if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
     let idx = selectedCell.value === null ? 0 : selectedCell.value
@@ -173,17 +178,29 @@ function handleKeydown(e) {
     return
   }
 
-  if (k >= '1' && k <= '9') {
-    // 選択セルがなければ無視
+  // 数字キー判定: Shift 押下で e.key は '!' 等になるため e.code を優先して解析
+  let digit = null
+  if (/^Digit[1-9]$/.test(e.code)) {
+    digit = Number(e.code.slice(5))
+  } else if (/^Numpad[1-9]$/.test(e.code)) {
+    digit = Number(e.code.slice(6))
+  } else if (k >= '1' && k <= '9') {
+    digit = Number(k)
+  }
+
+  if (digit !== null) {
     if (selectedCell.value === null) return
-    // 数字入力（メモは memoMode または transientMemo が有効）
-    inputNumber(Number(k))
-    // prevent default so browser shortcuts don't interfere
+    const isShift = e.shiftKey === true
+    inputNumber(digit, isShift)
     e.preventDefault()
-  } else if (k === 'Backspace' || k === 'Delete' || k === '0') {
+    return
+  }
+
+  if (k === 'Backspace' || k === 'Delete' || k === '0') {
     if (selectedCell.value === null) return
     erase()
     e.preventDefault()
+    return
   }
 }
 
